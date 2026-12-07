@@ -291,8 +291,15 @@ async function cargarMotor() {
 // Señales antes del término (misma oración) y después (solo problemas).
 // «para descartar X» no cuenta: X está en estudio, no descartado.
 const NEG_ANTES = /(?<!\p{L})(niega|niegan|negó|negando|sin(?!\s+embargo)|no|descarta|descartó|descartad[oa]s?|ausencia de|libre de|negativ[oa]s? para|tampoco|ni)(?!\p{L})/giu;
-const CORTE = /\b(pero|aunque|sin embargo|excepto|salvo|mientras que)\b|(,|\by)\s*(refiere|presenta|tiene|con|se observa|se aprecia)\b|:/i;
 const NEG_DESPUES = /^[\s,]*(negativ[oa]s?|descartad[oa]s?|ausentes?)\b/i;
+// Lo único que puede haber entre la negación y el término, además de otros términos de una lista:
+// «no hay calambres o hinchazón», «niega dolor torácico, disnea o palpitaciones», «no tiene datos de…».
+// Si aparece otra palabra («no cura una uti», «no se dan cuenta del dolor»), la negación no alcanza al término.
+const RELLENO = new Set(("y o e u ni a de del la el los las un una unos unas su sus ningun ninguna ningunos ningunas otro otra otros otras " +
+  "hay hubo habia existe existen tengo tiene tenia tienen tuvo presenta presento presentaba refiere refirio muestra mostro " +
+  "evidencia evidencian se observa observan aprecia aprecian datos signos antecedente antecedentes es son era fue " +
+  "esta toma tomo tomando recibe recibio usa suele haber previo previa previos previas mas quejas tenemos tuve he ha " +
+  "ha tenido").split(" "));
 
 function inicioOracion(texto, pos) {
   for (let i = pos - 1; i >= 0; i--) if (".!?;\n".includes(texto[i])) return i + 1;
@@ -302,13 +309,22 @@ function finOracion(texto, pos) {
   for (let i = pos; i < texto.length; i++) if (".!?;\n".includes(texto[i])) return i;
   return texto.length;
 }
-function estaNegado(texto, e) {
-  const ini = Math.max(inicioOracion(texto, e.inicio), e.inicio - 80);
-  const antes = texto.slice(ini, e.inicio);
+function estaNegado(texto, e, entidades = []) {
+  const ini = Math.max(inicioOracion(texto, e.inicio), e.inicio - 120);
   let ultima = -1, m;
   NEG_ANTES.lastIndex = 0;
-  while ((m = NEG_ANTES.exec(antes))) ultima = m.index + m[0].length;
-  if (ultima >= 0 && !CORTE.test(antes.slice(ultima))) return true;
+  while ((m = NEG_ANTES.exec(texto.slice(ini, e.inicio)))) ultima = ini + m.index + m[0].length;
+  if (ultima >= 0) {
+    // tramo entre la negación y el término, sin los otros términos que caen dentro
+    let tramo = texto.slice(ultima, e.inicio);
+    for (const o of entidades) {
+      if (o === e || o.fin <= ultima || o.inicio >= e.inicio) continue;
+      const a = Math.max(o.inicio, ultima) - ultima, b = Math.min(o.fin, e.inicio) - ultima;
+      tramo = tramo.slice(0, a) + " ".repeat(b - a) + tramo.slice(b);
+    }
+    const palabras = normalizar(tramo.replace(/[,/]/g, " ")).split(" ").filter(Boolean);
+    if (palabras.every((p) => RELLENO.has(p))) return true;
+  }
   if (e.tipo === "PROBLEM") {
     const despues = texto.slice(e.fin, Math.min(finOracion(texto, e.fin), e.fin + 30));
     if (NEG_DESPUES.test(despues)) return true;
@@ -317,15 +333,23 @@ function estaNegado(texto, e) {
 }
 
 // ================= limpieza de lo que devuelve el modelo =================
-const normalizar = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-  .replace(/^[\s.,;:()"'¿?¡!\-–]+|[\s.,;:()"'¿?¡!\-–]+$/g, "").replace(/\s+/g, " ");
-const limpiar = (s) => s.replace(/^[\s.,;:()"'¿?¡!\-–]+|[\s.,;:()"'¿?¡!\-–]+$/g, "").replace(/\s+/g, " ");
+// El artículo forma parte del término marcado («la tos»), pero se omite en el nombre del resumen.
+const ARTICULO = /^(el|la|los|las|un|una|unos|unas|su|sus)\s+/i;
+const limpiar = (s) => s.replace(/^[\s.,;:()"'¿?¡!\-–]+|[\s.,;:()"'¿?¡!\-–]+$/g, "").replace(/\s+/g, " ").replace(ARTICULO, "");
+const normalizar = (s) => limpiar(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // Verbos o negaciones que el modelo a veces incluye al inicio del término.
-const PREFIJO = /^((se\s+)?(niega|niegan|negó|sin|no|aprecia|observa|presenta|refiere|realiza|solicita|indica)\s+)?((el|la|los|las|un|una|unos|unas)\s+)?/i;
-// Palabras demasiado genéricas para el resumen.
-const VACIAS = new Set(["padecimiento", "padecimiento actual", "plan", "estudios", "antecedentes", "paciente", "alteraciones",
-  "exploracion fisica", "impresion diagnostica", "motivo de consulta", "tratamiento", "medicamentos", "farmacos", "diagnostico"]);
+const PREFIJO = /^(se\s+)?(niega|niegan|negó|sin|no|aprecia|observa|presenta|refiere|realiza|solicita|indica)\s+/i;
+// Encabezados de sección que el modelo a veces marca como términos.
+const VACIAS = new Set(["padecimiento", "padecimiento actual", "plan", "estudios", "antecedentes",
+  "exploracion fisica", "impresion diagnostica", "motivo de consulta", "diagnostico"]);
+// Términos correctos pero sin información para el resumen: se marcan en el texto, no se listan.
+const GENERICOS = new Set(["alteraciones", "medicamentos", "medicamento", "tratamiento", "tratamientos", "farmacos",
+  "sintomas", "paciente", "pruebas", "estudio", "examen", "enfermedad", "problemas"]);
+// Términos de varias palabras que el modelo a veces parte en trozos.
+const FRASES = ["indice de masa corporal", "hemoglobina glucosilada", "fondo de ojo", "presion arterial", "tension arterial",
+  "frecuencia cardiaca", "frecuencia respiratoria", "examen general de orina", "perfil de lipidos", "biometria hematica",
+  "diabetes mellitus", "dolor de cabeza", "insuficiencia renal", "insuficiencia cardiaca", "infarto agudo de miocardio"];
 // Vocabulario básico para corregir la categoría cuando el modelo se equivoca de tipo.
 const ES_PRUEBA = /^(glucosa|hemoglobina|colesterol|trigliceridos|lipidos|perfil|creatinina|urea|acido urico|electrolitos|sodio|potasio|tsh|pcr|vsg|examen|analisis|biometria|hemograma|cultivo|biopsia|electrocardiograma|ecg|ecocardiograma|radiografia|rx|tomografia|tac|resonancia|ecografia|ultrasonido|endoscopia|colonoscopia|espirometria|fondo de ojo|tension arterial|presion arterial|frecuencia (cardiaca|respiratoria)|saturacion|temperatura|peso|talla|indice de masa corporal|imc|pulsos?|auscultacion)\b/;
 const ES_PROBLEMA = /^(probable |sospecha de )?(diabetes|hipertension|obesidad|sobrepeso|dislipidemia|neuropatia|retinopatia|nefropatia|cardiopatia|insuficiencia|infeccion|neumonia|asma|epoc|cancer|tumor|fractura|anemia|dolor|fiebre|tos|cefalea|migrana|nauseas|vomito|diarrea|edema|disnea|hipotiroidismo|hipertiroidismo|depresion|ansiedad|artritis|artrosis|gastritis|ulcera|cirrosis|hepatitis|infarto|arritmia|fibrilacion)\b/;
@@ -346,31 +370,49 @@ function esEncabezado(texto, e) {
   return texto.slice(ini, e.inicio).trim() === "" && /^\s*:/.test(texto.slice(e.fin)); // «Diagnóstico: …»
 }
 
-function posprocesar(texto, entidades) {
+// Une dos trozos solo si el primero es una palabra clínica conocida y el segundo la continúa
+// («Hemoglobina» + «glucosilada», «Diabetes» + «mellitus tipo 2»), no dos términos seguidos («lipitor caduet»).
+function continua(texto, a, b) {
+  const primero = texto.slice(a.inicio, a.fin), segundo = texto.slice(b.inicio, b.fin);
+  // los dos trozos forman (el inicio de) una frase conocida: «índice» + «de masa» + «corporal»
+  const cola = primero.split(/[,;]|\.\s|\s[yo]\s/).pop();
+  const junto = normalizar(cola + texto.slice(a.fin, b.inicio) + segundo);
+  if (junto.includes(" ") && FRASES.some((f) => (f + " ").startsWith(junto + " "))) return true;
+  if (/\s/.test(primero.trim()) || /[.,;:!?]$/.test(primero)) return false;
+  const n = normalizar(primero), sig = normalizar(segundo).split(" ")[0];
+  if (!/^\p{Ll}/u.test(segundo) || ARTICULO.test(segundo + " ") || /^(y|o|de|del|con|para|por)$/.test(sig)) return false;
+  if (ES_PRUEBA.test(n)) return true;
+  // problema + adjetivo («dolor neuropático», «diabetes mellitus»), no dos problemas («ansiedad acidez»)
+  return ES_PROBLEMA.test(n) && /^(mellitus|tipo|\p{L}+(ic[oa]|al|ar|os[oa]|ad[oa]|id[oa]|iv[oa]|ari[oa])s?)$/u.test(sig);
+}
+
+// Cada regla se puede apagar (op.x = false) para medirla por separado.
+function posprocesar(texto, entidades, op = {}) {
+  const usa = (r) => op[r] !== false;
   // 1) une trozos contiguos del mismo tipo («Hemoglobina» + «glucosilada»)
   const unidas = [];
   for (const e of entidades) {
     const p = unidas.at(-1);
-    if (p && p.tipo === e.tipo && /^[ \t]*$/.test(texto.slice(p.fin, e.inicio)) && !/[.;!?:]$/.test(texto.slice(p.inicio, p.fin))) p.fin = e.fin;
+    if (usa("fusionar") && p && p.tipo === e.tipo && /^[ \t]*$/.test(texto.slice(p.fin, e.inicio)) && continua(texto, p, e)) p.fin = e.fin;
     else unidas.push({ tipo: e.tipo, inicio: e.inicio, fin: e.fin });
   }
   // 2) descarta encabezados, separa enumeraciones y recorta prefijos
   const salida = [];
   for (const e of unidas) {
-    if (esEncabezado(texto, e)) continue;
+    if (usa("encabezados") && esEncabezado(texto, e)) continue;
     const frag = texto.slice(e.inicio, e.fin);
     const sep = /,(?!\d)\s*|[.;:](?!\d)\s+|\s+(?:y|o|e)\s+/g;
     const piezas = [];
     let ult = 0, m;
-    while ((m = sep.exec(frag))) { piezas.push([ult, m.index]); ult = m.index + m[0].length; }
+    while (usa("enumeraciones") && (m = sep.exec(frag))) { piezas.push([ult, m.index]); ult = m.index + m[0].length; }
     piezas.push([ult, frag.length]);
     for (let [a, b] of piezas) {
       let s = frag.slice(a, b);
       const lead = s.match(/^[\s.,;:()"'¿¡\-–]*/)[0].length; a += lead; s = s.slice(lead);
-      const pre = s.match(PREFIJO); if (pre) { a += pre[0].length; s = s.slice(pre[0].length); }
+      const pre = usa("prefijos") && s.match(PREFIJO); if (pre) { a += pre[0].length; s = s.slice(pre[0].length); }
       const trail = s.match(/[\s.,;:()"'?!\-–]*$/)[0].length; s = s.slice(0, s.length - trail); b = a + s.length;
-      if (s.length < 3 || VACIAS.has(normalizar(s))) continue;
-      salida.push({ tipo: corregirTipo(s, e.tipo), inicio: e.inicio + a, fin: e.inicio + b, texto: s });
+      if (s.length < (usa("cortas") ? 3 : 1) || (usa("vacias") && VACIAS.has(normalizar(s)))) continue;
+      salida.push({ tipo: usa("tipo") ? corregirTipo(s, e.tipo) : e.tipo, inicio: e.inicio + a, fin: e.inicio + b, texto: s });
     }
   }
   return salida;
@@ -407,7 +449,7 @@ async function analizar() {
       await new Promise((ok) => setTimeout(ok));
     }
     entidades = posprocesar(texto, entidades);
-    entidades.forEach((e, i) => { e.i = i; e.negado = estaNegado(texto, e); });
+    entidades.forEach((e, i) => { e.i = i; e.negado = estaNegado(texto, e, entidades); });
     ultimo = { texto, entidades, grupos: agrupar(entidades), palabras,
                segundos: (performance.now() - t0) / 1000, fecha: new Date() };
     pintar();
@@ -425,6 +467,7 @@ function agrupar(entidades) {
   // Agrupa por tipo + negación + texto normalizado.
   const grupos = Object.fromEntries(TIPOS.map((t) => [t, new Map()]));
   for (const e of entidades) {
+    if (GENERICOS.has(normalizar(e.texto))) continue;
     const clave = (e.negado ? "!" : "") + normalizar(e.texto);
     const g = grupos[e.tipo];
     if (!g.has(clave)) g.set(clave, { nombre: limpiar(e.texto), tipo: e.tipo, negado: e.negado, menciones: [] });

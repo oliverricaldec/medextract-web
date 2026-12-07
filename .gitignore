@@ -13,4 +13,5 @@ modelos/*.pt
 # Versión navegador: el modelo exportado vive en Hugging Face (oliverj1411/medextract-modelos)
 web_estatica/modelo/
 web_estatica/casos_prueba.json
+web_estatica/test_etiquetado.json
 exportacion.log

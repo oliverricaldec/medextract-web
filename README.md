@@ -26,6 +26,18 @@ Pensada para el médico que recibe una historia clínica larga:
 - Copiar resumen, imprimir / PDF y descargar CSV.
 - Post-procesado de la salida del modelo: une fragmentos, quita encabezados, separa enumeraciones y corrige el tipo con un vocabulario clínico básico.
 
+**Medición de la limpieza** (`pruebas/exportar_test_navegador.py` + `pruebas/evaluar_limpieza.js`, 600 oraciones de test, F1 estricto por palabras):
+
+| | PROBLEM | TREATMENT | TEST | F1 micro |
+|---|---|---|---|---|
+| Modelo solo (ONNX int8) | 0.715 | 0.664 | 0.513 | 0.690 |
+| Modelo + limpieza | 0.715 | 0.665 | 0.506 | 0.690 |
+
+La limpieza es neutra en el test (cada regla mueve ±0.002 como mucho); su objetivo es la legibilidad en notas clínicas largas.
+La primera versión bajaba el F1 a 0.492 (quitaba artículos que el dataset incluye en el término y unía términos distintos); se corrigió.
+Negaciones: el dataset no las etiqueta, se revisaron a mano. Se detectan 22; las 18 de frases legibles son correctas
+y las otras 4 caen en frases desordenadas del dataset. La versión anterior marcaba 60, de las que solo ~45 % eran correctas.
+
 ### Versión local de evaluación (`app.py` + `static/`)
 
 Funciones:
