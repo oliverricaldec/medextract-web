@@ -16,6 +16,18 @@ Para volver a publicar la demo: `python exportar_navegador.py` y luego `python s
 https://huggingface.co/oliverj1411/medextract-modelos.
 Detecta en textos clínicos en español tres tipos de entidad: **PROBLEM**, **TREATMENT** y **TEST**.
 
+### Demo pública: Resumen de expediente clínico (`web_estatica/`)
+
+Pensada para el médico que recibe una historia clínica larga:
+- Pega el texto, abre o arrastra un `.txt`, o prueba con el ejemplo (paciente ficticio).
+- Resumen de problemas, tratamientos y pruebas sin repeticiones, con el número de menciones.
+- Los términos negados o descartados («niega fiebre», «sin edemas», «se descarta…») aparecen aparte (reglas sobre la oración).
+- Clic en un término para saltar a cada mención en el texto; filtros por tipo.
+- Copiar resumen, imprimir / PDF y descargar CSV.
+- Post-procesado de la salida del modelo: une fragmentos, quita encabezados, separa enumeraciones y corrige el tipo con un vocabulario clínico básico.
+
+### Versión local de evaluación (`app.py` + `static/`)
+
 Funciones:
 - Resaltado de entidades en el texto, por colores.
 - Lista de entidades agrupadas por tipo y conteo.

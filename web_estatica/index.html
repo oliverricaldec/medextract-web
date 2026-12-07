@@ -3,283 +3,588 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MedExtract</title>
+<title>MedExtract · Resumen de expediente clínico</title>
+<meta name="description" content="Convierte historias clínicas largas en un resumen de problemas, tratamientos y pruebas. Todo se procesa en tu navegador.">
 <style>
   :root {
-    --bg: #f5f7fa; --card: #fff; --text: #1d2433; --muted: #667085; --border: #e3e7ee;
-    --accent: #2f6fed;
-    --problem: #e5484d; --problem-bg: #fde8e8;
-    --treatment: #18794e; --treatment-bg: #ddf3e6;
-    --test: #2f6fed; --test-bg: #e1ebff;
+    --bg: #f4f6f8; --card: #fff; --text: #17202e; --muted: #5f6b7a; --border: #dfe4ea;
+    --brand: #0f6e6e; --brand-dark: #0a5252; --brand-soft: #e3f2f1;
+    --problem: #b42318; --problem-bg: #fdecea;
+    --treatment: #146c43; --treatment-bg: #e0f3e8;
+    --test: #1f5bb8; --test-bg: #e3edfc;
+    --radius: 12px;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          background: var(--bg); color: var(--text); line-height: 1.5; }
-  .contenedor { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
-  header h1 { margin: 0; font-size: 28px; }
-  header h1 span { color: var(--accent); }
-  header p { margin: 4px 0 0; color: var(--muted); }
-  .aviso { margin-top: 12px; font-size: 13px; background: #fff7e6; border: 1px solid #f5d99a;
-           color: #7a5200; padding: 8px 12px; border-radius: 8px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-          padding: 18px; margin-top: 18px; }
-  h2 { font-size: 17px; margin: 0 0 12px; }
-  textarea { width: 100%; min-height: 140px; padding: 12px; font: inherit; font-size: 15px;
-             border: 1px solid var(--border); border-radius: 8px; resize: vertical; }
-  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-  .fila .espacio { flex: 1; }
-  .chip { border: 1px solid var(--border); background: #fafbfc; border-radius: 999px;
-          padding: 4px 12px; font-size: 13px; cursor: pointer; }
-  .chip:hover { border-color: var(--accent); color: var(--accent); }
-  .modelo { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 6px 10px;
-            border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
-  .modelo input { accent-color: var(--accent); }
-  button.principal { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
-                     padding: 10px 22px; font-size: 15px; font-weight: 600; cursor: pointer; }
-  button.principal:disabled { opacity: .5; cursor: default; }
-  button.sec { background: #fff; border: 1px solid var(--border); border-radius: 6px;
-               padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  button { font: inherit; }
+
+  /* ---------- barra superior ---------- */
+  .barra { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .barra .in { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--brand); color: #fff;
+          display: grid; place-items: center; font-size: 17px; }
+  .marca small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); margin-top: -2px; }
+  .espacio { flex: 1; }
+  .estado { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .estado .punto { width: 8px; height: 8px; border-radius: 50%; background: #d0a200; }
+  .estado.listo .punto { background: #1a9b5b; }
+  .estado.error .punto { background: var(--problem); }
+  .estado progress { width: 110px; height: 6px; }
+  .candado { font-size: 13px; color: var(--brand-dark); background: var(--brand-soft);
+             border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* ---------- entrada ---------- */
+  .intro h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
+  .intro p { margin: 6px 0 0; color: var(--muted); max-width: 760px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .entrada { margin-top: 20px; }
+  .zona { position: relative; }
+  textarea { width: 100%; min-height: 230px; padding: 14px; font: inherit; font-size: 15px; line-height: 1.6;
+             border: 1px solid var(--border); border-radius: 10px; resize: vertical; background: #fbfcfd; }
+  textarea:focus { outline: 2px solid var(--brand); border-color: transparent; background: #fff; }
+  .zona.arrastrando textarea { outline: 2px dashed var(--brand); background: var(--brand-soft); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  .btn { border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 8px;
+         padding: 8px 14px; font-size: 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .btn:hover { border-color: var(--brand); color: var(--brand-dark); }
+  .btn.principal { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600;
+                   padding: 10px 22px; font-size: 15px; }
+  .btn.principal:hover { background: var(--brand-dark); color: #fff; }
+  .btn:disabled { opacity: .55; cursor: default; }
   .muted { color: var(--muted); font-size: 13px; }
-  .error { color: var(--problem); font-weight: 600; }
-  .leyenda { display: flex; gap: 14px; font-size: 13px; flex-wrap: wrap; }
-  .leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px;
-                          border-radius: 3px; margin-right: 5px; background: currentColor; }
-  .resultados { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .resultados .card { margin-top: 0; }
-  .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .texto-marcado { font-size: 15px; line-height: 2; white-space: pre-wrap; word-wrap: break-word;
-                   background: #fbfcfd; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
-  mark { border-radius: 4px; padding: 1px 4px; font-weight: 600; }
-  mark small { font-size: 10px; font-weight: 700; margin-left: 4px; opacity: .8; }
-  .PROBLEM { background: var(--problem-bg); color: var(--problem); }
-  .TREATMENT { background: var(--treatment-bg); color: var(--treatment); }
-  .TEST { background: var(--test-bg); color: var(--test); }
-  .contadores { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
-  .contador { border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
-  .grupo h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 6px; }
-  .grupo ul { margin: 0; padding-left: 18px; font-size: 14px; }
-  details { margin-top: 12px; font-size: 13px; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .mejor { font-weight: 700; color: var(--treatment); }
-  .tabla-scroll { overflow-x: auto; }
+  .error-txt { color: var(--problem); font-weight: 600; font-size: 14px; }
+  .progreso-analisis { height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 12px; display: none; }
+  .progreso-analisis div { height: 100%; width: 0; background: var(--brand); transition: width .15s; }
+
+  /* ---------- resultados ---------- */
+  #resultados { display: none; margin-top: 28px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .stats b { color: var(--text); }
+  .rejilla { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
+  .resumen { position: sticky; top: 74px; max-height: calc(100vh - 90px); overflow: auto; }
+  .resumen h2, .texto h2 { font-size: 16px; margin: 0; }
+  .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+
+  .seccion { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+  .seccion h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px;
+                display: flex; align-items: center; gap: 8px; }
+  .seccion h3 .num { font-size: 12px; border-radius: 999px; padding: 0 8px; }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .item:hover { background: #f1f4f7; }
+  .item .nombre { flex: 1; }
+  .item .veces { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .item.negado .nombre { color: var(--muted); text-decoration: line-through; text-decoration-color: #9aa4b1; }
+  .etq { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; background: #eef0f3; color: var(--muted); white-space: nowrap; }
+  .sub { font-size: 12px; color: var(--muted); margin: 10px 0 4px 8px; }
+  .vacio { font-size: 13px; color: var(--muted); padding: 2px 8px; }
+  .bloque-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .bloque-acciones .btn { padding: 6px 12px; font-size: 13px; }
+
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filtro { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; border-radius: 999px;
+            padding: 3px 10px 3px 8px; cursor: pointer; user-select: none; border: 1px solid transparent; }
+  .filtro input { margin: 0; }
+  .doc { font-size: 15px; line-height: 2; white-space: pre-wrap; word-wrap: break-word; }
+  mark { border-radius: 4px; padding: 1px 3px; color: inherit; cursor: default; transition: box-shadow .2s; }
+  mark.negado { background: transparent !important; border-bottom: 2px dashed currentColor; border-radius: 0; }
+  mark.PROBLEM { background: var(--problem-bg); box-shadow: inset 0 -2px 0 var(--problem); }
+  mark.TREATMENT { background: var(--treatment-bg); box-shadow: inset 0 -2px 0 var(--treatment); }
+  mark.TEST { background: var(--test-bg); box-shadow: inset 0 -2px 0 var(--test); }
+  mark.negado.PROBLEM { color: var(--problem); box-shadow: none; }
+  mark.negado.TREATMENT { color: var(--treatment); box-shadow: none; }
+  mark.negado.TEST { color: var(--test); box-shadow: none; }
+  mark.foco { animation: foco 1.6s ease-out; }
+  @keyframes foco { 0%, 40% { box-shadow: 0 0 0 4px #f5c518; } 100% { box-shadow: 0 0 0 4px transparent; } }
+  .doc.sin-PROBLEM mark.PROBLEM, .doc.sin-TREATMENT mark.TREATMENT, .doc.sin-TEST mark.TEST {
+    background: none; box-shadow: none; border-bottom: 0; color: inherit; }
+  .c-PROBLEM { color: var(--problem); background: var(--problem-bg); }
+  .c-TREATMENT { color: var(--treatment); background: var(--treatment-bg); }
+  .c-TEST { color: var(--test); background: var(--test-bg); }
+
+  .aviso { margin-top: 22px; font-size: 13px; color: #6b4e00; background: #fff8e5; border: 1px solid #f1dc9c;
+           border-radius: 10px; padding: 10px 14px; }
+  details.acerca { margin-top: 14px; font-size: 13px; color: var(--muted); }
+  details.acerca summary { cursor: pointer; }
+  details.acerca table { border-collapse: collapse; margin-top: 8px; }
+  details.acerca td, details.acerca th { padding: 4px 12px 4px 0; text-align: left; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #17202e; color: #fff;
+           padding: 9px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.ver { opacity: 1; }
+
+  @media (max-width: 900px) {
+    .rejilla { grid-template-columns: 1fr; }
+    .resumen { position: static; max-height: none; order: -1; }
+    .barra .candado { display: none; }
+  }
+
+  /* ---------- impresión: solo el resumen y el texto marcado ---------- */
+  .solo-impresion { display: none; }
+  @media print {
+    body { background: #fff; }
+    .barra, .intro, .entrada, .bloque-acciones, .filtros, .aviso-pantalla, details.acerca, .stats { display: none !important; }
+    main { padding: 0; }
+    #resultados { margin: 0; }
+    .rejilla { display: block; }
+    .card { border: 0; padding: 0; }
+    .resumen { position: static; max-height: none; overflow: visible; margin-bottom: 24px; }
+    .solo-impresion { display: block; }
+    .item { padding: 2px 0; }
+    mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
 </style>
 </head>
 <body>
-<div class="contenedor">
 
-  <header>
-    <h1>Med<span>Extract</span></h1>
-    <p>Extracción de entidades clínicas en español: <b>problemas</b>, <b>tratamientos</b> y <b>pruebas</b>.</p>
-    <div class="aviso">Proyecto universitario. Las predicciones pueden ser incorrectas: no usar para decisiones médicas reales.
-      Los modelos se ejecutan en tu navegador: el texto no se envía a ningún servidor.</div>
-  </header>
-
-  <section class="card">
-    <h2>1. Escribe o pega un texto clínico</h2>
-    <textarea id="texto" placeholder="Ej.: El paciente presenta diabetes mellitus tipo 2 y se le prescribe metformina..."></textarea>
-    <div class="fila">
-      <span class="muted">Ejemplos:</span>
-      <div id="ejemplos" class="fila" style="margin:0"></div>
-      <span class="espacio"></span>
-      <span class="muted" id="contador">0 / 5000</span>
+<header class="barra">
+  <div class="in">
+    <div class="marca">
+      <div class="logo" aria-hidden="true">✚</div>
+      <div>MedExtract<small>Resumen de expediente clínico</small></div>
     </div>
+    <span class="espacio"></span>
+    <span class="estado" id="estado"><span class="punto"></span><span id="estado-txt">Preparando el motor…</span>
+      <progress id="estado-barra" max="100" value="0"></progress></span>
+    <span class="candado" title="El análisis se hace en este navegador. El texto no se envía a ningún servidor.">🔒 El texto no sale de tu equipo</span>
+  </div>
+</header>
 
-    <h2 style="margin-top:18px">2. Elige los modelos</h2>
-    <div class="fila" id="lista-modelos"><span class="muted">Cargando modelos…</span></div>
-
-    <div class="fila" style="margin-top:16px">
-      <button class="principal" id="btn-analizar">Analizar</button>
-      <span class="muted">o Ctrl + Enter</span>
-      <span class="espacio"></span>
-      <div class="leyenda">
-        <span style="color:var(--problem)">PROBLEM · problema / diagnóstico</span>
-        <span style="color:var(--treatment)">TREATMENT · tratamiento</span>
-        <span style="color:var(--test)">TEST · prueba / examen</span>
-      </div>
-    </div>
-    <p id="mensaje" class="muted"></p>
+<main>
+  <section class="intro">
+    <h1>Lee una historia clínica larga en segundos</h1>
+    <p>Pega la nota, el informe o el expediente completo. MedExtract localiza los <b>problemas</b> (diagnósticos y síntomas),
+      los <b>tratamientos</b> y las <b>pruebas</b>, los agrupa sin repeticiones y marca los que aparecen negados o descartados.</p>
   </section>
 
-  <section id="resultados" class="resultados" style="margin-top:18px"></section>
+  <section class="card entrada">
+    <div class="zona" id="zona">
+      <textarea id="texto" spellcheck="false"
+        placeholder="Pega aquí el texto clínico, o arrastra un archivo .txt…"></textarea>
+    </div>
+    <div class="acciones">
+      <button class="btn principal" id="btn-analizar" disabled>Generar resumen</button>
+      <button class="btn" id="btn-archivo" type="button">📄 Abrir archivo .txt</button>
+      <input type="file" id="archivo" accept=".txt,text/plain" hidden>
+      <button class="btn" id="btn-ejemplo" type="button">Ver un ejemplo</button>
+      <button class="btn" id="btn-limpiar" type="button">Limpiar</button>
+      <span class="espacio"></span>
+      <span class="muted" id="contador">0 palabras</span>
+    </div>
+    <div class="progreso-analisis" id="prog"><div></div></div>
+    <p id="mensaje" class="muted" style="margin:10px 0 0"></p>
+  </section>
 
-  <section class="card">
-    <h2>Rendimiento en el test reservado (F1 estricto por entidad)</h2>
-    <p class="muted">600 oraciones de test del dataset HUMADEX/spanish_ner_dataset, mismas particiones para todos los modelos.
-      APF3: mejor de 3 semillas elegida por validación (F1 val medio 0.747 ± 0.002), entrenado con <code>entrenar_apf3_local.py</code>.</p>
-    <div class="tabla-scroll">
-      <table>
-        <thead><tr><th>Modelo</th><th>PROBLEM</th><th>TREATMENT</th><th>TEST</th><th>Precisión</th><th>Recall</th><th>F1 micro</th></tr></thead>
-        <tbody>
-          <tr><td>APF1 · CRF + rasgos manuales</td><td class="num">0.566</td><td class="num">0.508</td><td class="num">0.361</td><td class="num">0.645</td><td class="num">0.465</td><td class="num">0.540</td></tr>
-          <tr><td>APF2 inicial · BETO congelado + PCA + CRF</td><td class="num">0.424</td><td class="num">0.381</td><td class="num">0.037</td><td class="num">0.464</td><td class="num">0.346</td><td class="num">0.397</td></tr>
-          <tr><td>APF2 · BETO fine-tuned</td><td class="num">0.719</td><td class="num">0.646</td><td class="num">0.424</td><td class="num">0.715</td><td class="num">0.656</td><td class="num">0.684</td></tr>
-          <tr class="mejor"><td>APF3 · BETO + CRF neuronal ★</td><td class="num">0.721</td><td class="num">0.683</td><td class="num">0.568</td><td class="num">0.695</td><td class="num">0.710</td><td class="num">0.702</td></tr>
-          <tr><td>APF3 · versión de esta web (comprimida int8, 110 MB)</td><td class="num">0.715</td><td class="num">0.668</td><td class="num">0.539</td><td class="num">0.692</td><td class="num">0.692</td><td class="num">0.692</td></tr>
-        </tbody>
-      </table>
+  <section id="resultados">
+    <div class="stats" id="stats"></div>
+    <div class="rejilla">
+      <article class="card texto">
+        <div class="cab">
+          <h2>Texto del expediente</h2>
+          <div class="filtros" id="filtros"></div>
+        </div>
+        <div class="doc" id="doc"></div>
+      </article>
+
+      <aside class="card resumen" id="resumen">
+        <div class="cab">
+          <h2>Resumen</h2>
+          <span class="muted">clic en un término para ubicarlo</span>
+        </div>
+        <p class="solo-impresion muted" id="fecha-impresion"></p>
+        <div id="secciones"></div>
+        <div class="bloque-acciones">
+          <button class="btn" id="btn-copiar">📋 Copiar resumen</button>
+          <button class="btn" id="btn-imprimir">🖨️ Imprimir / PDF</button>
+          <button class="btn" id="btn-csv">⬇ Descargar CSV</button>
+        </div>
+      </aside>
     </div>
   </section>
 
-</div>
+  <div class="aviso aviso-pantalla">
+    <b>Herramienta de apoyo, no de diagnóstico.</b> La detección es automática y puede omitir términos o marcar alguno de más
+    (acierta en torno al 70 % de los términos en pruebas con textos clínicos en español). Confirme siempre con el expediente original.
+  </div>
+  <details class="acerca">
+    <summary>Acerca del modelo</summary>
+    <p>Modelo de lenguaje BETO (BERT en español) ajustado para reconocimiento de entidades clínicas, con una capa CRF.
+      Se ejecuta íntegramente en el navegador mediante ONNX Runtime Web (≈110 MB, se descarga una vez y queda en caché).
+      La detección de negaciones («niega», «sin», «se descarta»…) se hace con reglas sobre la misma oración.</p>
+    <table>
+      <tr><th>Evaluación (600 oraciones de test)</th><th>F1</th></tr>
+      <tr><td>Problemas</td><td>0.72</td></tr>
+      <tr><td>Tratamientos</td><td>0.67</td></tr>
+      <tr><td>Pruebas</td><td>0.54</td></tr>
+      <tr><td><b>Global</b></td><td><b>0.69</b></td></tr>
+    </table>
+  </details>
+</main>
+
+<div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
 <script src="motor.js"></script>
 <script>
-const EJEMPLOS = [
-  ["Diabetes", "El paciente presenta diabetes mellitus tipo 2 y se le prescribe metformina de 850mg tras realizar un análisis de sangre."],
-  ["Neumonía", "Paciente con fiebre alta y tos persistente. Se solicita una radiografía de tórax que confirma neumonía. Se inicia tratamiento con amoxicilina."],
-  ["Hipertensión", "La paciente refiere dolor de cabeza y mareos. Se mide la presión arterial y se diagnostica hipertensión. Se recomienda enalapril y dieta baja en sal."],
-  ["Migraña", "Sufro de migraña desde hace años y el ibuprofeno ya no me alivia el dolor. El neurólogo me pidió una resonancia magnética."],
-];
 const TIPOS = ["PROBLEM", "TREATMENT", "TEST"];
-const NOMBRES_TIPO = { PROBLEM: "Problemas", TREATMENT: "Tratamientos", TEST: "Pruebas" };
+const NOMBRE = { PROBLEM: "Problemas", TREATMENT: "Tratamientos", TEST: "Pruebas" };
+const SINGULAR = { PROBLEM: "problema", TREATMENT: "tratamiento", TEST: "prueba" };
+const EJEMPLO = `HISTORIA CLÍNICA – CONSULTA DE MEDICINA INTERNA
+Paciente: masculino de 62 años. Fecha: 14/11/2026.
+
+Motivo de consulta:
+Acude por cansancio, sed excesiva y visión borrosa de tres semanas de evolución.
+
+Antecedentes personales:
+Diabetes mellitus tipo 2 diagnosticada hace 8 años, en tratamiento con metformina 850 mg cada 12 horas. Hipertensión arterial desde hace 5 años, tratada con enalapril 10 mg al día. Dislipidemia en tratamiento con atorvastatina. Niega tabaquismo. Niega alergias a medicamentos. Apendicectomía a los 30 años.
+
+Padecimiento actual:
+Refiere aumento de la sed y de la frecuencia urinaria, con pérdida de peso de 4 kg en el último mes. Presenta hormigueo en ambos pies, de predominio nocturno. Niega dolor torácico, disnea o palpitaciones. Sin fiebre. Comenta que en los últimos meses ha olvidado tomar la metformina con frecuencia.
+
+Exploración física:
+Tensión arterial 152/94 mmHg, frecuencia cardiaca 84 lpm. Peso 91 kg, índice de masa corporal de 31. Se aprecia disminución de la sensibilidad en ambos pies. Pulsos pedios presentes. Sin edemas en miembros inferiores.
+
+Estudios:
+Glucosa en ayuno de 248 mg/dL. Hemoglobina glucosilada de 9.8 %. Perfil de lípidos con colesterol LDL de 142 mg/dL. Creatinina de 1.1 mg/dL. Examen general de orina con glucosuria, sin proteinuria. Electrocardiograma sin alteraciones. Se solicita fondo de ojo para descartar retinopatía diabética.
+
+Impresión diagnóstica:
+1. Diabetes mellitus tipo 2 descontrolada.
+2. Probable neuropatía diabética periférica.
+3. Hipertensión arterial no controlada.
+4. Obesidad grado I.
+Se descarta cardiopatía isquémica por el momento.
+
+Plan:
+Se ajusta la metformina a 1000 mg cada 12 horas y se añade insulina glargina 10 unidades por la noche. Se aumenta enalapril a 20 mg al día. Continúa con atorvastatina. Se indica pregabalina para el dolor neuropático. Dieta baja en carbohidratos y caminata de 30 minutos al día. Se solicita hemoglobina glucosilada y perfil de lípidos de control en tres meses, y valoración por oftalmología.`;
 
 const $ = (id) => document.getElementById(id);
 const escapar = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let ultimaRespuesta = null;
+let listo = false, ultimo = null;
 
-// --- ejemplos y contador ---
-for (const [titulo, texto] of EJEMPLOS) {
-  const b = document.createElement("button");
-  b.className = "chip"; b.textContent = titulo;
-  b.onclick = () => { $("texto").value = texto; actualizarContador(); };
-  $("ejemplos").appendChild(b);
-}
-const actualizarContador = () => { $("contador").textContent = `${$("texto").value.length} / 5000`; };
-$("texto").addEventListener("input", actualizarContador);
-$("texto").addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "Enter") analizar(); });
-$("btn-analizar").onclick = analizar;
-
-// --- carga de modelos en el navegador ---
-async function cargarModelos() {
-  const cont = $("lista-modelos");
-  $("btn-analizar").disabled = true;
-  cont.innerHTML = '<span class="muted" id="progreso">Descargando modelo (110 MB, solo la primera vez)…</span>' +
-                   '<progress id="barra" max="100" value="0" style="width:220px"></progress>';
+// ================= motor =================
+async function cargarMotor() {
   try {
     await MedExtract.cargar((recibido, total) => {
       if (!total) return;
       const pct = Math.round((recibido / total) * 100);
-      $("barra").value = pct;
-      $("progreso").textContent = `Descargando modelo… ${pct}% (${(recibido / 1e6).toFixed(0)} / ${(total / 1e6).toFixed(0)} MB)`;
+      $("estado-barra").value = pct;
+      $("estado-txt").textContent = recibido === total && total === 1 ? "Cargando…" : `Descargando motor… ${pct}%`;
     });
-    cont.innerHTML = "";
-    MedExtract.modelos.forEach((m, i) => {
-      const l = document.createElement("label");
-      l.className = "modelo";
-      l.innerHTML = `<input type="checkbox" value="${m.id}" ${i === MedExtract.modelos.length - 1 ? "checked" : ""}> ${escapar(m.nombre)}`;
-      cont.appendChild(l);
-    });
+    listo = true;
+    $("estado").className = "estado listo";
+    $("estado-txt").textContent = "Listo";
+    $("estado-barra").remove();
     $("btn-analizar").disabled = false;
+    if ($("mensaje").dataset.esperando) { delete $("mensaje").dataset.esperando; analizar(); }
   } catch (e) {
-    cont.innerHTML = `<span class="error">No se pudo cargar el modelo: ${escapar(e.message)}. Recarga la página.</span>`;
+    $("estado").className = "estado error";
+    $("estado-txt").textContent = "No se pudo cargar el motor. Recarga la página.";
+    $("estado-barra").remove();
   }
 }
 
-// --- análisis ---
+// ================= negaciones =================
+// Señales antes del término (misma oración) y después (solo problemas).
+// «para descartar X» no cuenta: X está en estudio, no descartado.
+const NEG_ANTES = /(?<!\p{L})(niega|niegan|negó|negando|sin(?!\s+embargo)|no|descarta|descartó|descartad[oa]s?|ausencia de|libre de|negativ[oa]s? para|tampoco|ni)(?!\p{L})/giu;
+const CORTE = /\b(pero|aunque|sin embargo|excepto|salvo|mientras que)\b|(,|\by)\s*(refiere|presenta|tiene|con|se observa|se aprecia)\b|:/i;
+const NEG_DESPUES = /^[\s,]*(negativ[oa]s?|descartad[oa]s?|ausentes?)\b/i;
+
+function inicioOracion(texto, pos) {
+  for (let i = pos - 1; i >= 0; i--) if (".!?;\n".includes(texto[i])) return i + 1;
+  return 0;
+}
+function finOracion(texto, pos) {
+  for (let i = pos; i < texto.length; i++) if (".!?;\n".includes(texto[i])) return i;
+  return texto.length;
+}
+function estaNegado(texto, e) {
+  const ini = Math.max(inicioOracion(texto, e.inicio), e.inicio - 80);
+  const antes = texto.slice(ini, e.inicio);
+  let ultima = -1, m;
+  NEG_ANTES.lastIndex = 0;
+  while ((m = NEG_ANTES.exec(antes))) ultima = m.index + m[0].length;
+  if (ultima >= 0 && !CORTE.test(antes.slice(ultima))) return true;
+  if (e.tipo === "PROBLEM") {
+    const despues = texto.slice(e.fin, Math.min(finOracion(texto, e.fin), e.fin + 30));
+    if (NEG_DESPUES.test(despues)) return true;
+  }
+  return false;
+}
+
+// ================= limpieza de lo que devuelve el modelo =================
+const normalizar = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/^[\s.,;:()"'¿?¡!\-–]+|[\s.,;:()"'¿?¡!\-–]+$/g, "").replace(/\s+/g, " ");
+const limpiar = (s) => s.replace(/^[\s.,;:()"'¿?¡!\-–]+|[\s.,;:()"'¿?¡!\-–]+$/g, "").replace(/\s+/g, " ");
+
+// Verbos o negaciones que el modelo a veces incluye al inicio del término.
+const PREFIJO = /^((se\s+)?(niega|niegan|negó|sin|no|aprecia|observa|presenta|refiere|realiza|solicita|indica)\s+)?((el|la|los|las|un|una|unos|unas)\s+)?/i;
+// Palabras demasiado genéricas para el resumen.
+const VACIAS = new Set(["padecimiento", "padecimiento actual", "plan", "estudios", "antecedentes", "paciente", "alteraciones",
+  "exploracion fisica", "impresion diagnostica", "motivo de consulta", "tratamiento", "medicamentos", "farmacos", "diagnostico"]);
+// Vocabulario básico para corregir la categoría cuando el modelo se equivoca de tipo.
+const ES_PRUEBA = /^(glucosa|hemoglobina|colesterol|trigliceridos|lipidos|perfil|creatinina|urea|acido urico|electrolitos|sodio|potasio|tsh|pcr|vsg|examen|analisis|biometria|hemograma|cultivo|biopsia|electrocardiograma|ecg|ecocardiograma|radiografia|rx|tomografia|tac|resonancia|ecografia|ultrasonido|endoscopia|colonoscopia|espirometria|fondo de ojo|tension arterial|presion arterial|frecuencia (cardiaca|respiratoria)|saturacion|temperatura|peso|talla|indice de masa corporal|imc|pulsos?|auscultacion)\b/;
+const ES_PROBLEMA = /^(probable |sospecha de )?(diabetes|hipertension|obesidad|sobrepeso|dislipidemia|neuropatia|retinopatia|nefropatia|cardiopatia|insuficiencia|infeccion|neumonia|asma|epoc|cancer|tumor|fractura|anemia|dolor|fiebre|tos|cefalea|migrana|nauseas|vomito|diarrea|edema|disnea|hipotiroidismo|hipertiroidismo|depresion|ansiedad|artritis|artrosis|gastritis|ulcera|cirrosis|hepatitis|infarto|arritmia|fibrilacion)\b/;
+
+function corregirTipo(s, tipo) {
+  const n = normalizar(s);
+  if (ES_PRUEBA.test(n)) return "TEST";
+  if (ES_PROBLEMA.test(n)) return "PROBLEM";
+  return tipo;
+}
+
+function esEncabezado(texto, e) {
+  const ini = texto.lastIndexOf("\n", e.inicio - 1) + 1;
+  let fin = texto.indexOf("\n", e.inicio); if (fin < 0) fin = texto.length;
+  const linea = texto.slice(ini, fin).trim();
+  if (linea.endsWith(":") && linea.split(/\s+/).length <= 6) return true;        // «Exploración física:»
+  if (/\p{Lu}{3}/u.test(linea) && linea === linea.toUpperCase()) return true;     // «HISTORIA CLÍNICA»
+  return texto.slice(ini, e.inicio).trim() === "" && /^\s*:/.test(texto.slice(e.fin)); // «Diagnóstico: …»
+}
+
+function posprocesar(texto, entidades) {
+  // 1) une trozos contiguos del mismo tipo («Hemoglobina» + «glucosilada»)
+  const unidas = [];
+  for (const e of entidades) {
+    const p = unidas.at(-1);
+    if (p && p.tipo === e.tipo && /^[ \t]*$/.test(texto.slice(p.fin, e.inicio)) && !/[.;!?:]$/.test(texto.slice(p.inicio, p.fin))) p.fin = e.fin;
+    else unidas.push({ tipo: e.tipo, inicio: e.inicio, fin: e.fin });
+  }
+  // 2) descarta encabezados, separa enumeraciones y recorta prefijos
+  const salida = [];
+  for (const e of unidas) {
+    if (esEncabezado(texto, e)) continue;
+    const frag = texto.slice(e.inicio, e.fin);
+    const sep = /,(?!\d)\s*|[.;:](?!\d)\s+|\s+(?:y|o|e)\s+/g;
+    const piezas = [];
+    let ult = 0, m;
+    while ((m = sep.exec(frag))) { piezas.push([ult, m.index]); ult = m.index + m[0].length; }
+    piezas.push([ult, frag.length]);
+    for (let [a, b] of piezas) {
+      let s = frag.slice(a, b);
+      const lead = s.match(/^[\s.,;:()"'¿¡\-–]*/)[0].length; a += lead; s = s.slice(lead);
+      const pre = s.match(PREFIJO); if (pre) { a += pre[0].length; s = s.slice(pre[0].length); }
+      const trail = s.match(/[\s.,;:()"'?!\-–]*$/)[0].length; s = s.slice(0, s.length - trail); b = a + s.length;
+      if (s.length < 3 || VACIAS.has(normalizar(s))) continue;
+      salida.push({ tipo: corregirTipo(s, e.tipo), inicio: e.inicio + a, fin: e.inicio + b, texto: s });
+    }
+  }
+  return salida;
+}
+
+// ================= análisis =================
+
 async function analizar() {
-  const texto = $("texto").value.trim();
-  const modelos = [...document.querySelectorAll("#lista-modelos input:checked")].map((i) => i.value);
-  if (!texto) return mensaje("Escribe un texto primero.", true);
-  if (!modelos.length) return mensaje("Selecciona al menos un modelo.", true);
+  const texto = $("texto").value;
+  if (!texto.trim()) return mensaje("Pega o abre un texto clínico primero.", true);
+  if (!listo) { $("mensaje").dataset.esperando = "1"; return mensaje("El motor aún se está descargando; el resumen empezará en cuanto esté listo…"); }
 
   $("btn-analizar").disabled = true;
   mensaje("Analizando…");
-  if (texto.length > 5000) return mensaje("El texto supera 5000 caracteres.", true);
+  const barra = $("prog");
+  barra.style.display = "block";
+  barra.firstElementChild.style.width = "0";
+  const t0 = performance.now();
+
   try {
-    const datos = await MedExtract.analizar(texto, modelos);
-    ultimaRespuesta = datos;
-    pintar(datos);
+    // Se analiza línea por línea (los encabezados sin punto quedan separados) para mostrar el avance.
+    const lineas = [];
+    let pos = 0;
+    for (const l of texto.split("\n")) { if (l.trim()) lineas.push([l, pos]); pos += l.length + 1; }
+    const total = lineas.reduce((a, [l]) => a + l.length, 0);
+    let hecho = 0, palabras = 0;
+    let entidades = [];
+    for (const [linea, off] of lineas) {
+      const r = (await MedExtract.analizar(linea, ["apf3"])).resultados[0];
+      palabras += r.tokens.length;
+      for (const e of r.entidades) entidades.push({ ...e, inicio: e.inicio + off, fin: e.fin + off });
+      hecho += linea.length;
+      barra.firstElementChild.style.width = `${(hecho / total) * 100}%`;
+      await new Promise((ok) => setTimeout(ok));
+    }
+    entidades = posprocesar(texto, entidades);
+    entidades.forEach((e, i) => { e.i = i; e.negado = estaNegado(texto, e); });
+    ultimo = { texto, entidades, grupos: agrupar(entidades), palabras,
+               segundos: (performance.now() - t0) / 1000, fecha: new Date() };
+    pintar();
     mensaje("");
+    $("resultados").scrollIntoView({ block: "start" });
   } catch (e) {
-    mensaje(e.message, true);
+    mensaje("Ocurrió un error al analizar: " + e.message, true);
   } finally {
     $("btn-analizar").disabled = false;
+    setTimeout(() => (barra.style.display = "none"), 400);
   }
 }
 
-function mensaje(t, esError = false) {
-  $("mensaje").textContent = t;
-  $("mensaje").className = esError ? "error" : "muted";
+function agrupar(entidades) {
+  // Agrupa por tipo + negación + texto normalizado.
+  const grupos = Object.fromEntries(TIPOS.map((t) => [t, new Map()]));
+  for (const e of entidades) {
+    const clave = (e.negado ? "!" : "") + normalizar(e.texto);
+    const g = grupos[e.tipo];
+    if (!g.has(clave)) g.set(clave, { nombre: limpiar(e.texto), tipo: e.tipo, negado: e.negado, menciones: [] });
+    g.get(clave).menciones.push(e);
+  }
+  const res = {};
+  for (const t of TIPOS) {
+    // Una forma corta se suma a la forma más completa que la contiene al inicio
+    // («Diabetes mellitus» → «Diabetes mellitus tipo 2 descontrolada»).
+    const g = grupos[t];
+    const claves = [...g.keys()].sort((a, b) => b.length - a.length);
+    for (const corta of claves) {
+      const larga = claves.find((k) => k.length > corta.length && g.has(k) && k.startsWith(corta + " "));
+      if (larga && g.has(corta)) { g.get(larga).menciones.push(...g.get(corta).menciones); g.delete(corta); }
+    }
+    const items = [...g.values()];
+    items.forEach((it) => it.menciones.sort((a, b) => a.inicio - b.inicio));
+    res[t] = {
+      activos: items.filter((x) => !x.negado).sort((a, b) => b.menciones.length - a.menciones.length || a.menciones[0].inicio - b.menciones[0].inicio),
+      negados: items.filter((x) => x.negado).sort((a, b) => a.menciones[0].inicio - b.menciones[0].inicio),
+    };
+  }
+  return res;
 }
 
-function textoMarcado(texto, entidades) {
+// ================= pintar =================
+function pintar() {
+  const { texto, entidades, grupos, palabras, segundos } = ultimo;
+
+  // texto marcado
   let html = "", pos = 0;
   for (const e of entidades) {
     html += escapar(texto.slice(pos, e.inicio));
-    html += `<mark class="${e.tipo}">${escapar(texto.slice(e.inicio, e.fin))}<small>${e.tipo}</small></mark>`;
+    const titulo = SINGULAR[e.tipo] + (e.negado ? " · negado / descartado" : "");
+    html += `<mark id="m${e.i}" class="${e.tipo}${e.negado ? " negado" : ""}" title="${titulo}">${escapar(texto.slice(e.inicio, e.fin))}</mark>`;
     pos = e.fin;
   }
-  return html + escapar(texto.slice(pos));
-}
+  $("doc").innerHTML = html + escapar(texto.slice(pos));
+  $("doc").className = "doc";
 
-function pintar(datos) {
-  const cont = $("resultados");
-  cont.innerHTML = "";
-  datos.resultados.forEach((r, idx) => {
-    const porTipo = Object.fromEntries(TIPOS.map((t) => [t, []]));
-    r.entidades.forEach((e) => porTipo[e.tipo].push(e.texto));
+  // filtros
+  $("filtros").innerHTML = TIPOS.map((t) =>
+    `<label class="filtro c-${t}"><input type="checkbox" checked data-t="${t}">${NOMBRE[t]}</label>`).join("");
+  $("filtros").querySelectorAll("input").forEach((i) =>
+    i.onchange = () => $("doc").classList.toggle("sin-" + i.dataset.t, !i.checked));
 
-    const contadores = TIPOS.map((t) =>
-      `<span class="contador ${t}">${NOMBRES_TIPO[t]}: ${porTipo[t].length}</span>`).join("");
+  // resumen
+  const lista = (items) => items.map((it) => {
+    const id = it.menciones.map((m) => m.i).join(",");
+    const n = it.menciones.length;
+    return `<li class="item${it.negado ? " negado" : ""}" data-m="${id}" tabindex="0">
+      <span class="nombre">${escapar(it.nombre)}</span>
+      ${it.negado ? '<span class="etq">negado</span>' : ""}
+      <span class="veces">${n > 1 ? "×" + n : ""}</span></li>`;
+  }).join("");
 
-    const grupos = TIPOS.filter((t) => porTipo[t].length).map((t) => {
-      const unicos = [...new Set(porTipo[t].map((x) => x.replace(/[.,;:]+$/, "")))];
-      return `<div class="grupo"><h3 style="color:var(--${t.toLowerCase()})">${NOMBRES_TIPO[t]}</h3>
-              <ul>${unicos.map((x) => `<li>${escapar(x)}</li>`).join("")}</ul></div>`;
-    }).join("") || '<p class="muted">No se detectaron entidades.</p>';
+  $("secciones").innerHTML = TIPOS.map((t) => {
+    const { activos, negados } = grupos[t];
+    return `<div class="seccion">
+      <h3 style="color:var(--${t.toLowerCase()})">${NOMBRE[t]} <span class="num c-${t}">${activos.length}</span></h3>
+      <ul class="items">${lista(activos) || '<li class="vacio">No se encontraron.</li>'}</ul>
+      ${negados.length ? `<div class="sub">Negados o descartados</div><ul class="items">${lista(negados)}</ul>` : ""}
+    </div>`;
+  }).join("");
 
-    const filas = r.tokens.map((t) =>
-      `<tr><td>${escapar(t.texto)}</td><td>${t.etiqueta === "O" ? '<span class="muted">O</span>' :
-        `<span class="${t.etiqueta.split("-")[1]}" style="padding:1px 6px;border-radius:4px">${t.etiqueta}</span>`}</td></tr>`).join("");
-
-    const card = document.createElement("article");
-    card.className = "card";
-    card.innerHTML = `
-      <div class="cab"><h2>${escapar(r.nombre)}</h2><span class="muted">${r.tiempo_ms} ms</span></div>
-      <div class="texto-marcado">${textoMarcado(datos.texto, r.entidades)}</div>
-      <div class="contadores">${contadores}</div>
-      ${grupos}
-      <details><summary>Ver etiqueta BIOES de cada palabra</summary>
-        <table><thead><tr><th>Palabra</th><th>Etiqueta</th></tr></thead><tbody>${filas}</tbody></table>
-      </details>
-      <div class="fila">
-        <button class="sec" data-csv="${idx}">Descargar CSV</button>
-        <button class="sec" data-json="${idx}">Descargar JSON</button>
-      </div>`;
-    cont.appendChild(card);
+  $("secciones").querySelectorAll(".item").forEach((li) => {
+    const ids = li.dataset.m.split(",");
+    let k = 0;
+    const ir = () => {
+      const mk = $("m" + ids[k % ids.length]);
+      k++;
+      mk.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.querySelectorAll("mark.foco").forEach((x) => x.classList.remove("foco"));
+      void mk.offsetWidth; mk.classList.add("foco");
+    };
+    li.onclick = ir;
+    li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ir(); } };
+    if (ids.length > 1) li.title = `${ids.length} menciones: cada clic salta a la siguiente`;
   });
 
-  cont.querySelectorAll("[data-csv]").forEach((b) => b.onclick = () => descargarCSV(+b.dataset.csv));
-  cont.querySelectorAll("[data-json]").forEach((b) => b.onclick = () => descargarJSON(+b.dataset.json));
-  cont.scrollIntoView({ behavior: "smooth", block: "start" });
+  const cuenta = (t) => grupos[t].activos.length;
+  const negs = TIPOS.reduce((a, t) => a + grupos[t].negados.length, 0);
+  $("stats").innerHTML = [
+    `<span><b>${palabras.toLocaleString("es")}</b> palabras analizadas en <b>${segundos.toFixed(1)} s</b></span>`,
+    ...TIPOS.map((t) => `<span><b>${cuenta(t)}</b> ${NOMBRE[t].toLowerCase()}</span>`),
+    negs ? `<span><b>${negs}</b> términos negados o descartados</span>` : "",
+  ].join("");
+  $("fecha-impresion").textContent = `Generado el ${ultimo.fecha.toLocaleString("es")} con MedExtract. Detección automática: verificar con el expediente original.`;
+  $("resultados").style.display = "block";
 }
 
-function descargar(nombre, contenido, tipo) {
+// ================= exportar =================
+function textoResumen() {
+  const { grupos, fecha } = ultimo;
+  const fmt = (it) => `  • ${it.nombre}${it.menciones.length > 1 ? ` (×${it.menciones.length})` : ""}`;
+  const partes = [`RESUMEN DE EXPEDIENTE — ${fecha.toLocaleDateString("es")}`, "(Generado automáticamente con MedExtract; verificar con el original)", ""];
+  for (const t of TIPOS) {
+    const { activos, negados } = grupos[t];
+    partes.push(`${NOMBRE[t].toUpperCase()}:`);
+    partes.push(...(activos.length ? activos.map(fmt) : ["  —"]));
+    if (negados.length) partes.push(`  Negados/descartados: ${negados.map((x) => x.nombre).join(", ")}`);
+    partes.push("");
+  }
+  return partes.join("\n").trim();
+}
+
+async function copiar() {
+  const t = textoResumen();
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const ta = Object.assign(document.createElement("textarea"), { value: t });
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  aviso("Resumen copiado al portapapeles");
+}
+
+function descargarCSV() {
+  const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+  const filas = [["categoria", "termino", "menciones", "negado", "primera_posicion"].join(",")];
+  for (const t of TIPOS) for (const it of [...ultimo.grupos[t].activos, ...ultimo.grupos[t].negados])
+    filas.push([NOMBRE[t], q(it.nombre), it.menciones.length, it.negado ? "si" : "no", it.menciones[0].inicio].join(","));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
-  a.download = nombre;
+  a.href = URL.createObjectURL(new Blob(["﻿" + filas.join("\n")], { type: "text/csv" }));
+  a.download = `resumen_expediente_${ultimo.fecha.toISOString().slice(0, 10)}.csv`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function descargarCSV(i) {
-  const r = ultimaRespuesta.resultados[i];
-  const csv = ["tipo,texto,inicio,fin",
-    ...r.entidades.map((e) => `${e.tipo},"${e.texto.replace(/"/g, '""')}",${e.inicio},${e.fin}`)].join("\n");
-  descargar(`entidades_${r.modelo}.csv`, "﻿" + csv, "text/csv");
+// ================= entrada =================
+function mensaje(t, esError = false) { $("mensaje").textContent = t; $("mensaje").className = esError ? "error-txt" : "muted"; }
+function aviso(t) { const el = $("toast"); el.textContent = t; el.classList.add("ver"); setTimeout(() => el.classList.remove("ver"), 1800); }
+function contar() {
+  const n = ($("texto").value.match(/\S+/g) || []).length;
+  $("contador").textContent = `${n.toLocaleString("es")} palabra${n === 1 ? "" : "s"}`;
+}
+function leerArchivo(f) {
+  if (!f) return;
+  if (f.size > 2e6) return mensaje("El archivo es demasiado grande (máx. 2 MB de texto).", true);
+  const r = new FileReader();
+  r.onload = () => { $("texto").value = r.result; contar(); mensaje(`Archivo «${f.name}» cargado.`); };
+  r.onerror = () => mensaje("No se pudo leer el archivo.", true);
+  r.readAsText(f, "utf-8");
 }
 
-function descargarJSON(i) {
-  const r = ultimaRespuesta.resultados[i];
-  descargar(`resultado_${r.modelo}.json`, JSON.stringify({ texto: ultimaRespuesta.texto, ...r }, null, 2), "application/json");
-}
+$("texto").addEventListener("input", contar);
+$("texto").addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "Enter") analizar(); });
+$("btn-analizar").onclick = analizar;
+$("btn-ejemplo").onclick = () => { $("texto").value = EJEMPLO; contar(); mensaje("Ejemplo cargado (paciente ficticio). Pulsa «Generar resumen»."); };
+$("btn-limpiar").onclick = () => { $("texto").value = ""; contar(); mensaje(""); $("resultados").style.display = "none"; $("texto").focus(); };
+$("btn-archivo").onclick = () => $("archivo").click();
+$("archivo").onchange = (e) => { leerArchivo(e.target.files[0]); e.target.value = ""; };
+const zona = $("zona");
+zona.addEventListener("dragover", (e) => { e.preventDefault(); zona.classList.add("arrastrando"); });
+zona.addEventListener("dragleave", () => zona.classList.remove("arrastrando"));
+zona.addEventListener("drop", (e) => { e.preventDefault(); zona.classList.remove("arrastrando"); leerArchivo(e.dataTransfer.files[0]); });
+$("btn-copiar").onclick = copiar;
+$("btn-imprimir").onclick = () => window.print();
+$("btn-csv").onclick = descargarCSV;
 
-cargarModelos();
+cargarMotor();
 </script>
 </body>
 </html>

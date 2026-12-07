@@ -22,14 +22,17 @@ colorFrom: blue
 colorTo: green
 sdk: static
 pinned: false
-short_description: Extracción de entidades médicas en español (BETO + CRF)
+short_description: Resume historias clínicas largas en español
 ---
 
-# MedExtract
+# MedExtract · Resumen de expediente clínico
 
-Extracción de entidades clínicas en español (**PROBLEM**, **TREATMENT**, **TEST**).
-Los modelos (APF1: CRF + rasgos manuales; APF3: BETO + CRF neuronal) se ejecutan en el navegador
-con ONNX Runtime Web. Proyecto universitario: no usar para decisiones médicas reales.
+Pega una historia clínica larga y obtén un resumen de **problemas**, **tratamientos** y **pruebas**,
+sin repeticiones, con los términos negados o descartados aparte y clic para ubicar cada mención en el texto.
+Se puede copiar, imprimir o descargar en CSV.
+
+El modelo (BETO + CRF, ONNX int8) se ejecuta en el navegador con ONNX Runtime Web: el texto no sale del equipo.
+Herramienta de apoyo: la detección es automática y debe verificarse con el expediente original.
 """
 
 README_MODELOS = """---
